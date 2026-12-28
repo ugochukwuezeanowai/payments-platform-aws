@@ -51,3 +51,14 @@ variable "interface_endpoints" {
   type        = set(string)
   default     = ["ecr.api", "ecr.dkr", "logs", "secretsmanager", "sqs", "kms"]
 }
+
+variable "github_repo" {
+  description = "GitHub repository allowed to push images, as owner/name. Set with TF_VAR_github_repo."
+  type        = string
+}
+
+variable "create_github_oidc_provider" {
+  description = "Set to false if this AWS account already has the GitHub OIDC identity provider."
+  type        = bool
+  default     = true
+}
