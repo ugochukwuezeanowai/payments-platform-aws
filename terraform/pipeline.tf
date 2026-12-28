@@ -65,11 +65,13 @@ data "aws_iam_policy_document" "github_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Only workflows running on the main branch of this one repository.
+    # Only workflows running on the main branch of this one repository. GitHub names the
+    # repository in its token by account and repository numbers as well as by name, so the
+    # rule matches on those numbers (they cannot be taken over by re-creating a repo).
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values   = ["repo:${var.github_repo_claim}:ref:refs/heads/main"]
     }
   }
 }

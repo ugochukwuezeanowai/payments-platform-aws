@@ -52,8 +52,8 @@ variable "interface_endpoints" {
   default     = ["ecr.api", "ecr.dkr", "logs", "secretsmanager", "sqs", "kms"]
 }
 
-variable "github_repo" {
-  description = "GitHub repository allowed to push images, as owner/name. Set with TF_VAR_github_repo."
+variable "github_repo_claim" {
+  description = "How GitHub names the repository inside its login token: owner@owner-id/name@repo-id. Set with TF_VAR_github_repo_claim."
   type        = string
 }
 
