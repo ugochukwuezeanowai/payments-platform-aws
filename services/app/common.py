@@ -51,12 +51,19 @@ def get_pool():
             _pool = ConnectionPool(
                 conninfo=(
                     f"host={os.environ['DB_HOST']} port=5432 "
-                    f"dbname={os.environ.get('DB_NAME', 'ledger')} sslmode=require connect_timeout=5"
+                    f"dbname={os.environ.get('DB_NAME', 'ledger')} sslmode=require connect_timeout=5 "
+                    # Give up on a dead server in seconds instead of minutes (database failover).
+                    "keepalives=1 keepalives_idle=5 keepalives_interval=2 keepalives_count=3 "
+                    "tcp_user_timeout=10000"
                 ),
                 connection_class=RotatingConnection,
                 min_size=1,
                 max_size=int(os.environ.get("DB_POOL_MAX", "8")),
                 max_lifetime=900,
+                # Test a pooled connection before handing it out, so a connection that died
+                # during a failover is replaced instead of failing a customer request.
+                check=ConnectionPool.check_connection,
+                timeout=10,
                 open=True,
             )
         return _pool
