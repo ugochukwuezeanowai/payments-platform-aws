@@ -32,22 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Login check (temporary)
-        env:
-          ROLE: ${{ vars.AWS_ROLE_ARN }}
-        run: |
-          echo "role length: ${#ROLE} (expected 54)"
-          if [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/payments-github-actions$ ]]; then echo "role format: OK"; else echo "role format: WRONG"; fi
-          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])")
-          python3 - "$TOKEN" <<'PY'
-          import sys, json, base64
-          p = sys.argv[1].split(".")[1]
-          p += "=" * (-len(p) % 4)
-          c = json.loads(base64.urlsafe_b64decode(p))
-          print("sub:", c.get("sub"))
-          print("aud:", c.get("aud"))
-          PY
-
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
