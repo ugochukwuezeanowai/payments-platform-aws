@@ -19,4 +19,4 @@ USER appuser
 # One image, three services: SERVICE is accounts, statements or transfers.
 ENV SERVICE=transfers
 EXPOSE 8080
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:8080 --workers 2 --threads 4 --access-logfile - app.${SERVICE}:app"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:8080 --workers 2 --threads 4 --keep-alive 75 --access-logfile - app.${SERVICE}:app"]
