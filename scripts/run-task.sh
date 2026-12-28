@@ -14,7 +14,10 @@ SG=$(terraform output -raw app_security_group_id)
 ALB=$(terraform output -raw alb_dns_name)
 SUBNETS=$(terraform output -json app_subnet_ids | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin)))')
 
-OVERRIDES=$(printf '{"containerOverrides":[{"name":"app","command":["python","-m","%s"],"environment":[{"name":"BASE_URL","value":"http://%s"}]}]}' "$MODULE" "$ALB")
+# Optional: PROBE_SECONDS=600 bash scripts/run-task.sh app.failover_probe  (how long the probe runs)
+EXTRA=""
+if [ -n "${PROBE_SECONDS:-}" ]; then EXTRA=",{\"name\":\"PROBE_SECONDS\",\"value\":\"${PROBE_SECONDS}\"}"; fi
+OVERRIDES=$(printf '{"containerOverrides":[{"name":"app","command":["python","-m","%s"],"environment":[{"name":"BASE_URL","value":"http://%s"}%s]}]}' "$MODULE" "$ALB" "$EXTRA")
 
 TASK_ARN=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE --task-definition "$TASKDEF" \
   --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG],assignPublicIp=DISABLED}" \
