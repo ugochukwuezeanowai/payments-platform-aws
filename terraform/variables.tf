@@ -21,3 +21,33 @@ variable "az_count" {
   type        = number
   default     = 2
 }
+
+variable "db_instance_class" {
+  description = "Database instance size."
+  type        = string
+  default     = "db.m7g.large"
+}
+
+variable "db_name" {
+  description = "Name of the first database on the instance."
+  type        = string
+  default     = "ledger"
+}
+
+variable "db_storage_gb" {
+  description = "Database storage in GB."
+  type        = number
+  default     = 100
+}
+
+variable "db_backup_retention_days" {
+  description = "Days of automated backups kept, which also sets the point-in-time restore window."
+  type        = number
+  default     = 35
+}
+
+variable "interface_endpoints" {
+  description = "AWS services reached privately from the app subnets instead of through the NAT gateways."
+  type        = set(string)
+  default     = ["ecr.api", "ecr.dkr", "logs", "secretsmanager", "sqs", "kms"]
+}
