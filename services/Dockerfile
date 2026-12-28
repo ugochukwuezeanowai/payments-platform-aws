@@ -1,19 +1,18 @@
-FROM python:3.13-slim
+FROM python:3.13-alpine
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
 
-# Pull in the latest security fixes for the operating system packages in the base image.
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+# Alpine ships without Perl and the full util-linux toolset, which removes the packages the
+# first scan flagged. Still apply any newer security fixes available at build time.
+RUN apk upgrade --no-cache
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --system --uid 10001 appuser
+RUN adduser -S -u 10001 appuser
 USER appuser
 
 # One image, three services: SERVICE is accounts, statements or transfers.
