@@ -62,3 +62,32 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "image_tag" {
+  description = "Tag of the container image to run (the commit it was built from). Set with TF_VAR_image_tag."
+  type        = string
+}
+
+variable "task_cpu" {
+  description = "CPU units per container task (1024 = one vCPU)."
+  type        = number
+  default     = 512
+}
+
+variable "task_memory" {
+  description = "Memory in MB per container task."
+  type        = number
+  default     = 1024
+}
+
+variable "service_desired_count" {
+  description = "Tasks per service at rest: one in each zone."
+  type        = number
+  default     = 2
+}
+
+variable "service_max_count" {
+  description = "Most tasks any one service may scale out to. A hard cap on cost."
+  type        = number
+  default     = 6
+}

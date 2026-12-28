@@ -29,3 +29,19 @@ output "ecr_repository_url" {
 output "github_actions_role_arn" {
   value = aws_iam_role.github_actions.arn
 }
+
+output "alb_dns_name" {
+  value = aws_lb.main.dns_name
+}
+
+output "ecs_cluster_name" {
+  value = aws_ecs_cluster.main.name
+}
+
+output "app_security_group_id" {
+  value = aws_security_group.app.id
+}
+
+output "tools_task_definition" {
+  value = aws_ecs_task_definition.tools.family
+}
