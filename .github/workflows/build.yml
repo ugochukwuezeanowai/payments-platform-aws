@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "services/**"
+      - "db/schema.sql"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
@@ -44,6 +45,7 @@ jobs:
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
         run: |
+          cp db/schema.sql services/schema.sql
           docker build --platform linux/arm64 -t "$IMAGE" services
           docker push "$IMAGE"
           echo "Pushed image tag: ${{ github.sha }}"
