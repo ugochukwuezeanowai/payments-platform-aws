@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Alarm and audit test. Run after the stack is up and the alerts email subscription is confirmed.
-#   bash scripts/audit-test.sh
+#   bash scripts/audit-test.sh          (all three parts)
+#   bash scripts/audit-test.sh trace    (part 3 only)
 #
 #   1. An alarm fires: break the receipt emails on purpose, send one transfer, and time how long
 #      until the dead-letter-queue alarm goes off and sends its email. Then fix it and time the all-clear.
@@ -55,6 +56,8 @@ send_one() {
 
 state_of() { aws cloudwatch describe-alarms --alarm-names "$ALARM" --query 'MetricAlarms[0].StateValue' --output text; }
 
+SEC_ALARM="not run"; SEC_OK="not run"; ACTION=""; FIRED="not run"; FAILED="not run"
+if [ "${1:-}" != "trace" ]; then
 echo "== 1. Alarm: receipt emails broken on purpose"
 set_force_fail true
 read -r TID1 CREATED1 _ <<<"$(send_one)"
@@ -102,6 +105,7 @@ FAILED=$(aws cloudwatch get-metric-statistics --namespace AWS/Events --metric-na
   --end-time "$(date -u -d '+2 minutes' +%Y-%m-%dT%H:%M:%SZ)" --period 60 --statistics Sum \
   --query 'sum(Datapoints[].Sum)' --output text)
 echo "sample finding raised; alert rule fired ${FIRED} time(s), failed deliveries: ${FAILED}"
+fi
 
 echo
 echo "== 3. Trace one transfer from request to audit log"
@@ -113,7 +117,7 @@ echo "transfer $TID created; waiting for the receipt log line and the audit trai
 SENT_MS=""
 for _ in $(seq 1 20); do
   SENT_MS=$(aws logs filter-log-events --log-group-name "/aws/lambda/$FUNC" --start-time "$LOG_START" \
-    --filter-pattern "\"$TID\"" --query 'events[?contains(message, `receipt_sent`)] | [0].timestamp' --output text)
+    --filter-pattern "\"$TID\"" --query 'events[?contains(message, `receipt_sent`)] | [0].timestamp' --output text | grep -E '^[0-9]+$' | head -1 || true)
   [ "$SENT_MS" != "None" ] && [ -n "$SENT_MS" ] && break
   sleep 5
 done
