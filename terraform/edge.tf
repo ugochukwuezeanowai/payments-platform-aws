@@ -42,6 +42,24 @@ resource "aws_cloudfront_vpc_origin" "alb" {
   }
 }
 
+# CloudFront's private connection arrives from a security group that AWS creates and manages when
+# the VPC origin is created. The load balancer must explicitly allow traffic from it.
+data "aws_security_group" "cloudfront_origin" {
+  name   = "CloudFront-VPCOrigins-Service-SG"
+  vpc_id = aws_vpc.main.id
+
+  depends_on = [aws_cloudfront_vpc_origin.alb]
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
+  security_group_id            = aws_security_group.alb.id
+  referenced_security_group_id = data.aws_security_group.cloudfront_origin.id
+  ip_protocol                  = "tcp"
+  from_port                    = 80
+  to_port                      = 80
+  description                  = "HTTP from CloudFront's private connection only"
+}
+
 resource "aws_wafv2_web_acl" "edge" {
   provider = aws.us_east_1
 

@@ -19,11 +19,12 @@ BURST=${BURST:-3000}
 PARALLEL=${PARALLEL:-40}
 ID=00000000-0000-0000-0000-000000000000
 
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" || echo 000; }
+# curl prints 000 by itself when it cannot connect, so a failure is not echoed a second time.
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" || true; }
 
 echo "== 1. Normal read through CloudFront"
 for i in 1 2 3; do
-  R=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "https://$EDGE/accounts/$ID" || echo "000 0")
+  R=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "https://$EDGE/accounts/$ID" || true)
   echo "  request $i: status ${R% *}, ${R#* } s"
   sleep 1
 done
@@ -34,7 +35,7 @@ echo "  POST /transfers: status $(code -X POST -H 'Content-Type: application/jso
 
 echo
 echo "== 3. The load balancer directly from the internet"
-C=$(code --max-time 5 "http://$ALB/accounts/$ID")
+C=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ALB/accounts/$ID" || true)
 if [ "$C" = "000" ]; then echo "  not reachable (as intended)"; else echo "  UNEXPECTED: answered with status $C"; fi
 
 echo
