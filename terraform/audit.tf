@@ -30,8 +30,17 @@ locals {
 
 data "aws_iam_policy_document" "alerts_topic" {
   statement {
-    sid       = "AccountAdministration"
-    actions   = ["sns:*"]
+    sid = "AccountAdministration"
+    actions = [
+      "SNS:GetTopicAttributes",
+      "SNS:SetTopicAttributes",
+      "SNS:AddPermission",
+      "SNS:RemovePermission",
+      "SNS:DeleteTopic",
+      "SNS:Subscribe",
+      "SNS:ListSubscriptionsByTopic",
+      "SNS:Publish",
+    ]
     resources = [local.alerts_topic_arn]
 
     principals {
@@ -42,7 +51,7 @@ data "aws_iam_policy_document" "alerts_topic" {
 
   statement {
     sid       = "AlarmsAndFindingsMayPublish"
-    actions   = ["sns:Publish"]
+    actions   = ["SNS:Publish"]
     resources = [local.alerts_topic_arn]
 
     principals {
