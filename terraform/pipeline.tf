@@ -79,6 +79,10 @@ data "aws_iam_policy_document" "github_trust" {
 resource "aws_iam_role" "github_actions" {
   name               = "${var.name}-github-actions"
   assume_role_policy = data.aws_iam_policy_document.github_trust.json
+
+  # The budget guard (budget.tf) attaches a policy to this role outside Terraform's knowledge;
+  # detach it automatically on destroy.
+  force_detach_policies = true
 }
 
 data "aws_iam_policy_document" "github_push" {
