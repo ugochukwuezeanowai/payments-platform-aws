@@ -38,7 +38,7 @@ def main():
         if status != 201:
             print(f"transfer {i} failed: {status} {body}")
             return 1
-        ids.append(body["id"])
+        ids.append(body["transfer_id"])
     print(f"created {len(ids)} transfers")
 
     deadline = time.time() + WAIT_SECONDS
