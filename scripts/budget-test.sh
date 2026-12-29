@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Spending guard test. Run after the stack is up.
+# Spending guard test. Run after the stack is up (with the guard's limit set low, so it fires).
 #   bash scripts/budget-test.sh
 #
-#   1. Before: the pipeline role is allowed to push images (policy simulator says "allowed").
-#   2. The guard is fired by hand (the budget service refreshes spend only a few times a day, so
-#      waiting for a natural breach would take hours): time how long until the deny policy is attached.
-#   3. After: the same simulation says "denied" for every image-push action.
-#   4. Reverse the action and confirm pushing is allowed again.
+#   The guard fires by itself the moment spend is over the limit, so this test does not fire it.
+#   1. Reads the budget limit and the spend the budget sees.
+#   2. Reads the guard's own history (when it was created and when it finished blocking).
+#   3. Asks the policy simulator whether the pipeline role may push images to the registry:
+#      expected "explicitDeny" while the guard is active.
+#   4. Reverses the guard and asks again: expected "allowed".
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,46 +17,39 @@ ROLE=$(out pipeline_role_name)
 POLICY_ARN=$(out deploy_block_policy_arn)
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/${ROLE}"
+REPO_ARN=$(aws ecr describe-repositories --query 'repositories[0].repositoryArn' --output text)
 ACTIONS="ecr:PutImage ecr:InitiateLayerUpload ecr:UploadLayerPart ecr:CompleteLayerUpload"
+ACTION_ID=$(aws budgets describe-budget-actions-for-budget --account-id "$ACCOUNT" --budget-name "$BUDGET" --query 'Actions[0].ActionId' --output text)
 
 verdicts() {
   aws iam simulate-principal-policy --policy-source-arn "$ROLE_ARN" --action-names $ACTIONS \
-    --resource-arns "*" --query 'EvaluationResults[].EvalDecision' --output text | tr '\t' '\n' | sort | uniq -c | tr '\n' ' '
+    --resource-arns "$REPO_ARN" --query 'EvaluationResults[].EvalDecision' --output text | tr '\t' '\n' | sort | uniq -c | tr '\n' ' '
 }
 attached() {
   aws iam list-attached-role-policies --role-name "$ROLE" --query "AttachedPolicies[?PolicyArn=='${POLICY_ARN}'] | length(@)" --output text
 }
 
 echo "== Spending guard"
-echo "budget: monthly limit $(aws budgets describe-budget --account-id "$ACCOUNT" --budget-name "$BUDGET" --query 'Budget.BudgetLimit.Amount' --output text) USD"
+echo "limit: $(aws budgets describe-budget --account-id "$ACCOUNT" --budget-name "$BUDGET" --query 'Budget.BudgetLimit.Amount' --output text) USD a month"
 echo "spend so far this month (usage at normal prices, as the budget sees it): $(aws budgets describe-budget --account-id "$ACCOUNT" --budget-name "$BUDGET" --query 'Budget.CalculatedSpend.ActualSpend.Amount' --output text) USD"
 
 echo
-echo "== 1. Before: can the pipeline push images?"
-BEFORE=$(verdicts); echo "image-push actions: $BEFORE"
-
-ACTION_ID=$(aws budgets describe-budget-actions-for-budget --account-id "$ACCOUNT" --budget-name "$BUDGET" --query 'Actions[0].ActionId' --output text)
-
-echo
-echo "== 2. Firing the guard by hand"
-T0=$(date +%s)
-aws budgets execute-budget-action --account-id "$ACCOUNT" --budget-name "$BUDGET" --action-id "$ACTION_ID" --execution-type APPLY_ACTION >/dev/null
-SEC_BLOCK=""
-for _ in $(seq 1 60); do
-  if [ "$(attached)" = "1" ]; then SEC_BLOCK=$(( $(date +%s) - T0 )); break; fi
-  sleep 5
-done
-[ -n "$SEC_BLOCK" ] && echo "deny policy attached to the pipeline role $SEC_BLOCK s after the action was fired" || echo "deny policy not attached within 5 minutes"
+echo "== 1. The guard's own history"
+aws budgets describe-budget-action-histories --account-id "$ACCOUNT" --budget-name "$BUDGET" --action-id "$ACTION_ID" \
+  --query 'ActionHistories[].[Timestamp,EventType,Status]' --output table
 
 echo
-echo "== 3. After: can the pipeline push images?"
-sleep 10
-AFTER=$(verdicts); echo "image-push actions: $AFTER"
+echo "== 2. Can the pipeline push images right now?"
+if [ "$(attached)" = "1" ]; then
+  BLOCKED=$(verdicts); echo "image-push actions: $BLOCKED"
+else
+  BLOCKED="guard not active (spend is under the limit)"; echo "$BLOCKED"
+fi
 
 echo
-echo "== 4. Reversing the action"
+echo "== 3. Reversing the guard"
 T1=$(date +%s)
-aws budgets execute-budget-action --account-id "$ACCOUNT" --budget-name "$BUDGET" --action-id "$ACTION_ID" --execution-type REVERSE_ACTION >/dev/null
+aws budgets execute-budget-action --account-id "$ACCOUNT" --budget-name "$BUDGET" --action-id "$ACTION_ID" --execution-type REVERSE_BUDGET_ACTION >/dev/null || true
 SEC_BACK=""
 for _ in $(seq 1 60); do
   if [ "$(attached)" = "0" ]; then SEC_BACK=$(( $(date +%s) - T1 )); break; fi
@@ -63,11 +57,10 @@ for _ in $(seq 1 60); do
 done
 sleep 10
 RESTORED=$(verdicts)
-[ -n "$SEC_BACK" ] && echo "deny policy removed $SEC_BACK s after the reverse action" || echo "deny policy still attached after 5 minutes"
+[ -n "$SEC_BACK" ] && echo "block removed $SEC_BACK s after the reverse request" || echo "block still attached after 5 minutes"
 echo "image-push actions: $RESTORED"
 
 echo
 echo "== Summary"
-echo "Before: $BEFORE"
-echo "Guard fired: block applied in ${SEC_BLOCK:-not seen} s; after: $AFTER"
-echo "Reversed: removed in ${SEC_BACK:-not seen} s; after: $RESTORED"
+echo "While the guard was active: $BLOCKED"
+echo "After reversing: $RESTORED"

@@ -4,7 +4,7 @@
 # The free account-level alert "monthly-guardrail" is separate, outside Terraform, and stays.
 
 variable "budget_limit_usd" {
-  description = "Monthly usage-cost limit for the guard. Low on purpose for the test; use a real figure in production."
+  description = "Monthly usage-cost limit for the guard. The default of 1 is low on purpose, so the guard fires in the test. For normal days set TF_VAR_budget_limit_usd to a real figure, otherwise the guard blocks new image pushes."
   type        = number
   default     = 1
 }

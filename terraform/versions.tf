@@ -24,3 +24,16 @@ provider "aws" {
     }
   }
 }
+
+# The firewall for CloudFront must live in us-east-1, whatever region the rest runs in.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Project   = "payments-platform"
+      ManagedBy = "terraform"
+    }
+  }
+}
