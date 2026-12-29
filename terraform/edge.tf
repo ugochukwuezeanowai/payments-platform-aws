@@ -57,7 +57,7 @@ resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
   ip_protocol                  = "tcp"
   from_port                    = 80
   to_port                      = 80
-  description                  = "HTTP from CloudFront's private connection only"
+  description                  = "HTTP from the CloudFront private connection only"
 }
 
 resource "aws_wafv2_web_acl" "edge" {
