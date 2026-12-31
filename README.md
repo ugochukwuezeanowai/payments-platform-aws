@@ -40,7 +40,9 @@ Screenshots of the runs, with the numbers they show, are in [`docs/evidence.md`]
 - **Delivery.** GitHub Actions signs in to AWS with short-lived OIDC credentials (no stored keys), runs the tests, builds the ARM image and pushes it to a private registry tagged with the commit. A failed deploy rolls back automatically through the ECS deployment circuit breaker.
 - **Guardrails.** CloudWatch alarms and a GuardDuty rule send email through SNS. CloudTrail writes an audit trail to a private S3 bucket. An AWS Budget emails at 80% and 100% of its limit and, at 100%, attaches a policy that stops the pipeline from pushing new images.
 
-The architecture diagram is in [`docs/`](docs/) (`payments-architecture.png`, and the editable `payments-architecture.drawio`).
+![Architecture of the payments platform: CloudFront and the firewall at the edge, three services and a relay in two zones, a Multi-AZ PostgreSQL ledger, a queue with Lambda and email, and the delivery and cost guardrails](docs/payments-architecture.png)
+
+The diagram is also in [`docs/`](docs/) as an editable draw.io file (`payments-architecture.drawio`).
 
 ## Key decisions and trade-offs
 
