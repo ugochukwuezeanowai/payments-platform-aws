@@ -42,6 +42,15 @@ Screenshots of the runs, with the numbers they show, are in [`docs/evidence.md`]
 
 The architecture diagram is in [`docs/`](docs/) (`payments-architecture.png`, and the editable `payments-architecture.drawio`).
 
+## Key decisions and trade-offs
+
+- **PostgreSQL for money, not DynamoDB.** Transactions and constraints are what stop a double charge. The price is a database that scales up, not out.
+- **ECS Fargate, not Kubernetes.** There is no cluster to run. The price is less control over scheduling and networking.
+- **Three services, one image, one database.** Money needs one source of truth with real transactions, so services are split by responsibility, not by data. The price is that they share a database and a release.
+- **One NAT gateway per zone.** One zone's loss would not cut off the other's outbound access. It costs about twice as much as a single gateway, and losing a zone was not tested.
+- **CloudFront pay-as-you-go, not a flat-rate plan.** AWS lists private VPC origins on the Business and Premium plans only, so the cheaper plan could not keep the load balancer private.
+- **Smaller database for the test.** A burstable `db.t4g.medium` was enough for the measured load (CPU peaked at about 24%), at about 168 USD a month less than the full design's larger size.
+
 ## Mapped to the AWS Well-Architected pillars
 
 | Pillar | Evidence in this project |
